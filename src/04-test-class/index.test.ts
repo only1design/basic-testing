@@ -1,8 +1,14 @@
+import * as lodash from 'lodash';
 import {
   getBankAccount,
   InsufficientFundsError,
   SynchronizationFailedError,
 } from '.';
+
+jest.mock('lodash', () => ({
+  ...jest.requireActual('lodash'),
+  random: jest.fn(jest.requireActual('lodash').random),
+}));
 
 describe('BankAccount', () => {
   test('should create account with initial balance', () => {
@@ -48,39 +54,29 @@ describe('BankAccount', () => {
 
   test('fetchBalance should return number in case if request did not failed', async () => {
     const bankAccount = getBankAccount(123);
+    (lodash.random as jest.Mock).mockReturnValueOnce(42).mockReturnValueOnce(1);
 
     const balance = await bankAccount.fetchBalance();
 
-    try {
-      expect(typeof balance).toBe('number');
-    } catch {
-      expect(balance).toBeNull();
-    }
+    expect(typeof balance).toBe('number');
   });
 
   test('should set new balance if fetchBalance returned number', async () => {
-    const bankAccount = getBankAccount(123);
-    const spy = jest.spyOn(bankAccount, 'fetchBalance');
+    const balance = lodash.random(0, 100, false);
 
-    try {
-      await bankAccount.synchronizeBalance();
-      const balance = await spy.mock.results[0]!.value;
-      expect(bankAccount.getBalance()).toBe(balance);
-    } catch {
-      expect(bankAccount.getBalance()).toBe(123);
-    }
+    const bankAccount = getBankAccount(123);
+    jest.spyOn(bankAccount, 'fetchBalance').mockResolvedValue(balance);
+
+    await bankAccount.synchronizeBalance();
+    expect(bankAccount.getBalance()).toBe(balance);
   });
 
   test('should throw SynchronizationFailedError if fetchBalance returned null', async () => {
     const bankAccount = getBankAccount(123);
-    const spy = jest.spyOn(bankAccount, 'fetchBalance');
+    jest.spyOn(bankAccount, 'fetchBalance').mockResolvedValue(null);
 
-    try {
-      await bankAccount.synchronizeBalance();
-      const balance = await spy.mock.results[0]!.value;
-      expect(balance).not.toBeNull();
-    } catch (err) {
-      expect(err).toBeInstanceOf(SynchronizationFailedError);
-    }
+    await expect(
+      async () => await bankAccount.synchronizeBalance(),
+    ).rejects.toThrow(SynchronizationFailedError);
   });
 });
