@@ -6,6 +6,7 @@ module.exports = {
   moduleNameMapper: {
     '^axios$': require.resolve('axios'),
   },
+  prettierPath: null,
   restoreMocks: true,
   resetMocks: true,
   moduleDirectories: ['node_modules', '<rootDir>/src'],
